@@ -964,6 +964,15 @@ def unified_attention(
         q.element_size(),
         is_prefill=True,
     )
+    if (
+        current_platform.is_cuda()
+        and (capability := current_platform.get_device_capability()) is not None
+        and capability.major == 12
+        and q.element_size() >= 2
+    ):
+        # sm120 workstation Blackwell GPUs have tighter shared memory budgets.
+        # Use a smaller prefill tile to avoid Triton OutOfResources failures.
+        TILE_SIZE_PREFILL = 16
     TILE_SIZE_DECODE = _get_tile_size(
         head_size,
         sliding_window_val,
